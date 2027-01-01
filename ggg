@@ -1,0 +1,118 @@
+
+package com.example.palmvein
+
+import android.Manifest
+import android.os.Bundle
+import android.graphics.Color
+import android.view.Gravity
+import android.widget.*
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.*
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
+
+class MainActivity : ComponentActivity() {
+
+    private lateinit var preview: PreviewView
+    private lateinit var status: TextView
+
+    private var registered = false
+
+    private val cameraPermission =
+        registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            if (granted) startCamera()
+            else status.text = "Camera permission denied"
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(20, 30, 20, 30)
+            setBackgroundColor(Color.rgb(10, 17, 30))
+        }
+
+        val title = TextView(this).apply {
+            text = "PALM VEIN UNLOCK"
+            textSize = 27f
+            gravity = Gravity.CENTER
+            setTextColor(Color.GREEN)
+        }
+
+        preview = PreviewView(this)
+
+        status = TextView(this).apply {
+            text = "Place your palm in the scanner"
+            textSize = 17f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+        }
+
+        val registerButton = Button(this).apply {
+            text = "REGISTER PALM"
+            setOnClickListener {
+                status.text =
+                    "Registration requires an NIR scanner"
+            }
+        }
+
+        val unlockButton = Button(this).apply {
+            text = "SCAN PALM TO UNLOCK"
+            setOnClickListener {
+                if (!registered) {
+                    status.text = "Please register your palm first"
+                } else {
+                    status.text = "No verified scanner connected"
+                }
+            }
+        }
+
+        layout.addView(title)
+        layout.addView(preview,
+            LinearLayout.LayoutParams(-1, 400))
+        layout.addView(status)
+        layout.addView(registerButton)
+        layout.addView(unlockButton)
+
+        setContentView(layout)
+
+        cameraPermission.launch(Manifest.permission.CAMERA)
+    }
+
+    private fun startCamera() {
+        val cameraProvider =
+            ProcessCameraProvider.getInstance(this)
+
+        cameraProvider.addListener({
+
+            val provider = cameraProvider.get()
+
+            val cameraPreview = Preview.Builder().build()
+
+            cameraPreview.setSurfaceProvider(
+                preview.surfaceProvider
+            )
+
+            try {
+                provider.unbindAll()
+                provider.bindToLifecycle(
+                    this,
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    cameraPreview
+                )
+
+                status.text = "Camera ready - NIR scanner required"
+
+            } catch (e: Exception) {
+                status.text = "Camera error"
+            }
+
+        }, ContextCompat.getMainExecutor(this))
+    }
+}
